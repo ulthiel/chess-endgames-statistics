@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chess endgame statistics</title>
+    
+    <!-- DataTables CSS -->
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/3.4.0/css/fixedHeader.dataTables.min.css">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 100%;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        
+        h1 {
+            margin: 0 0 20px 0;
+            color: #333;
+            font-size: 24px;
+        }
+        
+        .controls {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+        }
+        
+        .column-selector h3 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+            color: #333;
+        }
+        
+        .button-group {
+            margin-bottom: 10px;
+        }
+        
+        .button-group button {
+            padding: 6px 12px;
+            margin-right: 8px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        
+        .button-group button:hover {
+            background: #5a6268;
+        }
+        
+        .column-checkboxes {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 6px;
+            max-height: 150px;
+            overflow-y: auto;
+            padding: 10px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .column-checkboxes label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        
+        .column-checkboxes input[type="checkbox"] {
+            margin-right: 6px;
+            cursor: pointer;
+        }
+        
+        .table-wrapper {
+            margin-top: 20px;
+        }
+        
+        table.dataTable {
+            width: 100% !important;
+            border-collapse: collapse;
+        }
+        
+        table.dataTable thead th {
+            background: #f8f9fa;
+            font-weight: 600;
+            padding: 8px 6px;
+            border-bottom: 2px solid #dee2e6;
+            white-space: normal;
+            word-wrap: break-word;
+            min-width: 80px;
+            max-width: 200px;
+        }
+        
+        table.dataTable thead input {
+            width: 100%;
+            padding: 4px;
+            font-size: 12px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            margin-top: 4px;
+        }
+        
+        table.dataTable tbody td {
+            padding: 8px 6px;
+            border-bottom: 1px solid #dee2e6;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        table.dataTable tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .dataTables_wrapper .dataTables_length select {
+            padding: 6px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .dataTables_wrapper .dataTables_filter {
+            display: none;
+        }
+        
+        .error-message {
+            padding: 15px;
+            background: #fee;
+            border-left: 4px solid #c00;
+            margin-bottom: 20px;
+            border-radius: 4px;
+            font-size: 14px;
+            color: #c00;
+            display: none;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Chess endgame statistics</h1>
+        
+        <p>
+        By <a href="https://ulthiel.com/math">Ulrich Thiel</a>, with data from the Nalimov databases. This web interface was vibe coded by Claude.ai.
+        </p>
+
+        <p>
+        A chess endgame is the phase of the game in which only a few pieces remain on the board. The transition from the middlegame to the endgame is not sharply defined, however. Some endgames—such as king and rook versus king—are governed by simple winning principles, apart from a small number of clearly drawn positions. Others, however, turn out to be remarkably subtle, and determining the outcome under optimal play can be extremely difficult.
+        </p>    
+
+        <p>The emergence of computers made it possible, for suitably small endgame configurations, to resolve these questions definitively by exhaustively analyzing all legal continuations of a given position. This approach, pioneered by researchers such as Richard Bellman, Thomas Ströhlein, and Ken Thompson, led to the development of <a href="https://en.wikipedia.org/wiki/Endgame_tablebase">endgame tablebases</a>: databases that assign to every legal position its theoretical outcome (win, draw, or loss) together with optimal play. One of the most influential such tablebases was created in 1998 by <a href="https://www.chessprogramming.org/Eugene_Nalimov">Eugene Nalimov</a>, whose work provided complete and highly compressed data for all endgames with up to five pieces.
+        </p>
+
+        <p>Computational endgame analysis overturned several long-held assumptions. A famous example is the endgame king and queen versus king and rook, long believed to be a routine win for the stronger side. Tablebase analysis revealed that, with perfect defense, the win can be extraordinarily difficult to achieve. In a well-known 1978 experiment, Grandmaster Walter Browne failed to defeat the chess computer BELLE in this endgame and resigned after 45 moves, realizing that he would inevitably violate the fifty-move rule—despite the existence of a forced win with flawless play.
+        </p>
+
+        <p>
+        The table below presents theoretical statistics for a range of elementary endgames, using standard notation such as KQK. The data shown here is derived from the Nalimov tablebases for positions with at most five pieces (we may update this to 6 pieces later), presented in a condensed and accessible form.
+        </p>
+
+        <div class="error-message" id="errorMessage"></div>
+        <div class="loading" id="loading">Loading data...</div>
+        
+        <div class="controls" id="controls" style="display: none;">
+            <div class="column-selector">
+                <h3>Select Columns to Display:</h3>
+                <div class="button-group">
+                    <button onclick="selectAllColumns()">Select All</button>
+                    <button onclick="deselectAllColumns()">Deselect All</button>
+                    <button onclick="updateTableColumns()">Apply</button>
+                </div>
+                <div class="column-checkboxes" id="columnCheckboxes"></div>
+            </div>
+        </div>
+        
+        <div class="table-wrapper">
+            <table id="csvTable" class="display" style="width:100%"></table>
+        </div>
+    </div>
+
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    
+    <!-- DataTables JS -->
+    <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/fixedheader/3.4.0/js/dataTables.fixedHeader.min.js"></script>
+    
+    <!-- PapaParse for CSV parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    
+    <script>
+        // Configuration: CSV file to load and default columns to display
+        const CSV_FILE = 'chess-endgame-statistics.csv';
+        
+        // Leave empty to show all columns, or specify like: ['Column1', 'Column2', 'Column3']
+        const DEFAULT_COLUMNS = ['Configuration', 'Percentage of positions white wins (no matter who moves first)', 'Percentage of positions white draws (no matter who moves first)', 'Percentage of positions white loses (no matter who moves first)', 'Longest mate for white to move', 'Occurrence of this endgame in games per million'];
+        
+        let dataTable = null;
+        let csvData = null;
+        let allColumns = [];
+        
+        // Load CSV file on page load
+        window.addEventListener('DOMContentLoaded', function() {
+            loadCSV();
+        });
+        
+        function loadCSV() {
+            fetch(CSV_FILE)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Could not load ' + CSV_FILE);
+                    }
+                    return response.text();
+                })
+                .then(csvText => {
+                    Papa.parse(csvText, {
+                        header: true,
+                        dynamicTyping: true,
+                        skipEmptyLines: true,
+                        complete: function(results) {
+                            if (results.data.length === 0) {
+                                showError('CSV file is empty or could not be parsed.');
+                                return;
+                            }
+                            
+                            csvData = results.data;
+                            allColumns = Object.keys(csvData[0]);
+                            
+                            document.getElementById('loading').style.display = 'none';
+                            document.getElementById('controls').style.display = 'block';
+                            
+                            createColumnSelector();
+                            renderTable();
+                        },
+                        error: function(error) {
+                            showError('Error parsing CSV: ' + error.message);
+                        }
+                    });
+                })
+                .catch(error => {
+                    showError('Error loading CSV file: ' + error.message + '. Make sure "' + CSV_FILE + '" is in the same folder as this HTML file.');
+                });
+        }
+        
+        function createColumnSelector() {
+            const checkboxContainer = document.getElementById('columnCheckboxes');
+            checkboxContainer.innerHTML = '';
+            
+            // Determine default selected columns
+            const defaultSelected = DEFAULT_COLUMNS.length > 0 ? DEFAULT_COLUMNS : allColumns;
+            
+            allColumns.forEach((column) => {
+                const label = document.createElement('label');
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.value = column;
+                checkbox.checked = defaultSelected.includes(column);
+                
+                label.appendChild(checkbox);
+                label.appendChild(document.createTextNode(column));
+                checkboxContainer.appendChild(label);
+            });
+        }
+        
+        function getSelectedColumns() {
+            const checkboxes = document.querySelectorAll('#columnCheckboxes input[type="checkbox"]:checked');
+            return Array.from(checkboxes).map(cb => cb.value);
+        }
+        
+        function selectAllColumns() {
+            document.querySelectorAll('#columnCheckboxes input[type="checkbox"]').forEach(cb => {
+                cb.checked = true;
+            });
+        }
+        
+        function deselectAllColumns() {
+            document.querySelectorAll('#columnCheckboxes input[type="checkbox"]').forEach(cb => {
+                cb.checked = false;
+            });
+        }
+        
+        function updateTableColumns() {
+            renderTable();
+        }
+        
+        function renderTable() {
+            // Destroy existing table if it exists
+            if (dataTable) {
+                dataTable.destroy();
+                document.getElementById('csvTable').innerHTML = '';
+            }
+            
+            // Get selected columns
+            const selectedColumns = getSelectedColumns();
+            
+            if (selectedColumns.length === 0) {
+                alert('Please select at least one column to display.');
+                return;
+            }
+            
+            // Prepare columns configuration for DataTables
+            const columns = selectedColumns.map(col => ({
+                title: col,
+                data: col
+            }));
+            
+            // Initialize DataTable
+            dataTable = $('#csvTable').DataTable({
+                data: csvData,
+                columns: columns,
+                scrollX: true,
+                scrollY: '600px',
+                scrollCollapse: true,
+                paging: true,
+                pageLength: 50,
+                lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "All"]],
+                fixedHeader: true,
+                order: [[0, 'asc']],
+                orderCellsTop: true,
+                language: {
+                    lengthMenu: "Show _MENU_ entries",
+                    info: "Showing _START_ to _END_ of _TOTAL_ entries",
+                    infoEmpty: "No entries to show",
+                    infoFiltered: "(filtered from _MAX_ total entries)"
+                },
+                initComplete: function() {
+                    // Add search inputs to each column header
+                    this.api().columns().every(function() {
+                        var column = this;
+                        var input = document.createElement('input');
+                        input.placeholder = 'Search...';
+                        
+                        $(input).appendTo($(column.header()))
+                            .on('click', function(e) {
+                                e.stopPropagation();
+                            })
+                            .on('keyup change', function() {
+                                if (column.search() !== this.value) {
+                                    column.search(this.value).draw();
+                                }
+                            });
+                    });
+                }
+            });
+        }
+        
+        function showError(message) {
+            document.getElementById('loading').style.display = 'none';
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
